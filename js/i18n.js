@@ -20,7 +20,8 @@ const DICT = {
 
     "auth.required": "authentification requise",
     "auth.introSignup": "Créez votre compte pour sauvegarder votre progression.",
-    "auth.introLogin": "Connectez-vous pour accéder aux 420 questions et à votre progression.",
+    "auth.introLogin": "Connectez-vous pour accéder aux {n} questions et à votre progression.",
+    "auth.hello": "Bonjour {name}",
     "auth.email": "Email",
     "auth.password": "Mot de passe",
     "auth.create": "Créer le compte",
@@ -247,7 +248,8 @@ const DICT = {
 
     "auth.required": "authentication required",
     "auth.introSignup": "Create your account to save your progress.",
-    "auth.introLogin": "Sign in to access the 420 questions and your progress.",
+    "auth.introLogin": "Sign in to access the {n} questions and your progress.",
+    "auth.hello": "Bonjour {name}",
     "auth.email": "Email",
     "auth.password": "Password",
     "auth.create": "Create account",

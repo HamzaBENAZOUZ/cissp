@@ -104,6 +104,14 @@ export class SupabaseStore {
     const { error } = await this.sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
   }
+  /** Nombre de questions CISSP en base, lisible sans être connecté (fonction SQL cissp_question_count). */
+  async questionCount() {
+    if (this.offline || this.autonomous) return null;
+    try {
+      const { data, error } = await withTimeout(this.sb.rpc("cissp_question_count"), 8000);
+      return error || typeof data !== "number" ? null : data;
+    } catch { return null; }
+  }
   async signUp(email, password) {
     const redirect = location.origin + location.pathname;
     const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: redirect } });

@@ -910,7 +910,7 @@ function errorPanel(title, msg, hint) {
 }
 
 // Numéro de version affiché discrètement à côté du logo (même numéro que l'APK : à changer à chaque version).
-const APP_VERSION = "12.3";
+const APP_VERSION = "12.4";
 function renderVersion() {
   if (document.getElementById("app-ver")) return;
   const brand = document.querySelector(".brand"); if (!brand) return;
@@ -1066,6 +1066,7 @@ function applyStaticTexts() {
 function rerender() {
   applyStaticTexts();
   if (state.view === "login") return renderLogin(state.authMode);
+  if (state.session) setUserLabel();
   if (state.view === "quiz" && state.quiz) return renderQuiz();
   if (state.view === "results" && state.lastResult) return renderResults();
   if (state.view === "history") return renderHistory();
@@ -1591,7 +1592,7 @@ async function boot() {
   if (IS_TV) return renderTv();   // télé : pas de connexion, on attend le téléphone
 
   document.getElementById("btn-logout").addEventListener("click", async () => {
-    stopTimer(); await state.store.signOut(); unregisterSW(); state.session = null; state.chapters = []; renderLogin();
+    stopTimer(); await state.store.signOut(); unregisterSW(); state.session = null; state.greeted = false; state.chapters = []; renderLogin();
   });
   window.addEventListener("hashchange", route);
   window.addEventListener("online", () => setTimeout(backOnline, 1500));
@@ -1618,7 +1619,8 @@ async function boot() {
 }
 
 async function start() {
-  document.getElementById("user-label").textContent = state.session?.user?.email || "";
+  setUserLabel();
+  if (firstName(state.session) && !state.greeted) { state.greeted = true; setTimeout(() => toast(t("auth.hello", { name: firstName(state.session) }) + " 👋", "ok"), 300); }
   document.getElementById("btn-logout").hidden = state.store.kind === "local";
   state.view = "boot";
   app.innerHTML = `<div class="boot"><p class="mono">&gt; ${esc(t("boot.load"))}<span class="cursor">_</span></p></div>`;
@@ -1627,6 +1629,7 @@ async function start() {
     state.notes = new Map((notes || []).map(n => [n.chapter_id, n]));
     state.chapters = chapters.filter(c => isOwnChapter(c.id));
     state.questions = questions.filter(q => isOwnChapter(q.chapter_id));
+    try { if (state.questions.length) localStorage.setItem(QCOUNT_KEY, String(state.questions.length)); } catch { /* */ }
     state.byId = new Map(questions.map(q => [q.id, q]));
     if (!questions.length) throw new Error(t("err.noQuestions"));
     if (state.store.syncOutbox && !state.store.offline) {   // envoie ce qui a été fait hors ligne la dernière fois
@@ -1762,6 +1765,21 @@ function route() {
 const go = h => { if (location.hash === `#/${h}`) route(); else location.hash = `#/${h}`; };
 
 // ------------------------------------------------------------------ auth views
+// Nombre de questions affiché sur l'écran de connexion : dernier chiffre connu (base ou contenu chargé), sinon valeur par défaut.
+const QCOUNT_KEY = "cissp-question-count", QCOUNT_DEFAULT = 2433;
+function knownCount() {
+  try { const n = parseInt(localStorage.getItem(QCOUNT_KEY), 10); if (n > 0) return n; } catch { /* */ }
+  return QCOUNT_DEFAULT;
+}
+const fmtCount = n => Number(n).toLocaleString(locale());
+// Prénom du compte (user_metadata.first_name) : « Bonjour Merwan » dans la barre du haut.
+function firstName(s) { const m = s?.user?.user_metadata || {}; return (m.first_name || m.name || "").trim(); }
+function setUserLabel() {
+  const el = document.getElementById("user-label"), s = state.session, n = firstName(s);
+  el.textContent = n ? t("auth.hello", { name: n }) : (s?.user?.email || "");
+  el.title = s?.user?.email || "";
+}
+
 function renderLogin(mode = "login") {
   state.view = "login"; state.authMode = mode;
   document.getElementById("user-label").textContent = "";
@@ -1771,7 +1789,7 @@ function renderLogin(mode = "login") {
   <section class="auth panel">
     <p class="mono kicker">&gt; ${esc(t("auth.required"))}</p>
     <h1 class="glitch">${esc(t("auth.title"))}</h1>
-    <p class="muted">${esc(signup ? t("auth.introSignup") : t("auth.introLogin"))}</p>
+    <p class="muted" id="auth-intro">${esc(signup ? t("auth.introSignup") : t("auth.introLogin", { n: fmtCount(knownCount()) }))}</p>
     <form id="auth-form" class="form">
       <label>${esc(t("auth.email"))}<input type="email" name="email" autocomplete="email" required></label>
       <label>${esc(t("auth.password"))}<input type="password" name="password" minlength="8" autocomplete="${signup ? "new-password" : "current-password"}" required></label>
@@ -1782,6 +1800,12 @@ function renderLogin(mode = "login") {
       ${signup ? "" : `<a href="#" id="auth-reset">${esc(t("auth.forgot"))}</a>`}
     </div>
   </section>`;
+  if (!signup && state.store.questionCount) state.store.questionCount().then(n => {
+    if (!n) return;
+    try { localStorage.setItem(QCOUNT_KEY, String(n)); } catch { /* */ }
+    const p = document.getElementById("auth-intro");
+    if (p && state.view === "login" && state.authMode === "login") p.textContent = t("auth.introLogin", { n: fmtCount(n) });
+  });
   document.getElementById("auth-toggle").onclick = e => { e.preventDefault(); renderLogin(signup ? "login" : "signup"); };
   const r = document.getElementById("auth-reset");
   if (r) r.onclick = async e => {

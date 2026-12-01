@@ -1,7 +1,7 @@
 {
- "versionCode": 107,
- "versionName": "12.3",
+ "versionCode": 108,
+ "versionName": "12.4",
  "apk": "cissp-training.apk",
- "notes_fr": "Correctif : les nouveaux chapitres CEH de la base partagée ne s'affichent plus dans l'appli CISSP.",
- "notes": "Fix: the new CEH chapters of the shared database no longer appear in the CISSP app."
+ "notes_fr": "Écran de connexion : le nombre exact de questions (2 433) est affiché, calculé depuis la base. Prénom affiché à la connexion (« Bonjour … »).",
+ "notes": "Login screen: the exact question count (2,433) is shown, read from the database. First name greeting at sign-in."
 }

@@ -910,7 +910,7 @@ function errorPanel(title, msg, hint) {
 }
 
 // Numéro de version affiché discrètement à côté du logo (même numéro que l'APK : à changer à chaque version).
-const APP_VERSION = "12.4";
+const APP_VERSION = "12.5";
 function renderVersion() {
   if (document.getElementById("app-ver")) return;
   const brand = document.querySelector(".brand"); if (!brand) return;
@@ -2547,6 +2547,7 @@ function renderHome() {
     </div>
   </section>
 
+  ${mixPanel(sec, SC)}
   ${domainBlocks}
   ${testsBlock}`;
 
@@ -2590,11 +2591,85 @@ function renderHome() {
     startQuiz({ mode: "mistakes", chapter_id: null, lab: { k: "flagged" }, questions: shuffle(flagged(inSec)), feedback: true });
   };
   document.getElementById("btn-history").onclick = () => go("history");
+  bindMix(sec, SC, cert);
   mountOffline();
 }
 
 // ------------------------------------------------------------------ quiz
 /* Libellé d'un quiz, reconstruit à partir d'une description sérialisable (pour pouvoir le sauvegarder). */
+/* ---- Quiz mélangé sur plusieurs chapitres (12.5, demande HB) : on coche des chapitres de la banque affichée,
+   option « Nouvelles questions seulement » (jamais répondues), nombre de questions, puis ordre aléatoire.
+   Choix gardés par banque dans localStorage (cissp-mix). */
+const MIX_KEY = "cissp-mix";
+const MIX_SIZES = [20, 50, 100, 0];   // 0 = toutes
+function mixPrefs(sec) {
+  let all = {}; try { all = JSON.parse(localStorage.getItem(MIX_KEY)) || {}; } catch { /* ignore */ }
+  const p = all[sec] || {};
+  return { ch: Array.isArray(p.ch) ? p.ch : [], nw: p.nw !== false, n: MIX_SIZES.includes(p.n) ? p.n : 50 };
+}
+function setMixPrefs(sec, p) {
+  let all = {}; try { all = JSON.parse(localStorage.getItem(MIX_KEY)) || {}; } catch { /* ignore */ }
+  all[sec] = p; try { localStorage.setItem(MIX_KEY, JSON.stringify(all)); } catch { /* ignore */ }
+}
+function mixPool(chIds, newOnly) {
+  const set = new Set(chIds);
+  return state.questions.filter(q => set.has(q.chapter_id) && !(newOnly && state.latest.has(q.id)));
+}
+function mixPanel(sec, SC) {
+  if (SC.length < 2) return "";
+  const fr = getLang() === "fr", L = (a, b) => (fr ? a : b);
+  const p = mixPrefs(sec), on = new Set(p.ch);
+  const chips = SC.map(c => {
+    const nNew = state.questions.filter(q => q.chapter_id === c.id && !state.latest.has(q.id)).length;
+    return `<label class="mix-chip${on.has(c.id) ? " on" : ""}" title="${esc(chTitle(c))}"><input type="checkbox" data-mix-ch="${c.id}" ${on.has(c.id) ? "checked" : ""}>
+      <span class="mono">${esc(chLabel(c.id))}</span> <small class="muted">${nNew}</small></label>`;
+  }).join("");
+  return `
+  <section class="panel mix-panel" id="mix-panel">
+    <h3 class="mono">🔀 ${esc(L("Quiz mélangé (plusieurs chapitres)", "Mixed quiz (several chapters)"))}</h3>
+    <p class="muted small">${esc(L("Coche les chapitres : leurs questions sont tirées dans le désordre. Le petit nombre = questions jamais répondues.",
+      "Tick the chapters: their questions come in random order. The small number = questions never answered."))}</p>
+    <div class="mix-chips">${chips}</div>
+    <div class="row mix-row">
+      <button class="btn btn-ghost btn-xs" id="mix-all">${esc(L("Tout cocher", "Tick all"))}</button>
+      <button class="btn btn-ghost btn-xs" id="mix-none">${esc(L("Tout décocher", "Untick all"))}</button>
+      <label class="small"><input type="checkbox" id="mix-new" ${p.nw ? "checked" : ""}> ${esc(L("Nouvelles questions seulement", "New questions only"))}</label>
+      <select id="mix-size" aria-label="${esc(L("Nombre de questions", "Number of questions"))}">
+        ${MIX_SIZES.map(n => `<option value="${n}" ${n === p.n ? "selected" : ""}>${esc(n ? L(`${n} questions`, `${n} questions`) : L("Toutes", "All"))}</option>`).join("")}
+      </select>
+      <button class="btn btn-primary" id="mix-go"></button>
+    </div>
+  </section>`;
+}
+function bindMix(sec, SC, cert) {
+  const panel = document.getElementById("mix-panel"); if (!panel) return;
+  const fr = getLang() === "fr", L = (a, b) => (fr ? a : b);
+  const read = () => ({
+    ch: [...panel.querySelectorAll("[data-mix-ch]")].filter(c => c.checked).map(c => +c.dataset.mixCh),
+    nw: document.getElementById("mix-new").checked,
+    n: +document.getElementById("mix-size").value,
+  });
+  const goBtn = document.getElementById("mix-go");
+  const paint = () => {
+    const p = read(); setMixPrefs(sec, p);
+    panel.querySelectorAll("[data-mix-ch]").forEach(c => c.closest(".mix-chip").classList.toggle("on", c.checked));
+    const avail = mixPool(p.ch, p.nw).length, n = p.n ? Math.min(p.n, avail) : avail;
+    goBtn.disabled = !n;
+    goBtn.textContent = "▶ " + (p.ch.length ? L(`Démarrer (${n} Q)`, `Start (${n} Q)`) : L("Coche au moins un chapitre", "Tick at least one chapter"));
+  };
+  panel.querySelectorAll("[data-mix-ch]").forEach(c => c.onchange = paint);
+  document.getElementById("mix-new").onchange = paint;
+  document.getElementById("mix-size").onchange = paint;
+  document.getElementById("mix-all").onclick = () => { panel.querySelectorAll("[data-mix-ch]").forEach(c => { c.checked = true; }); paint(); };
+  document.getElementById("mix-none").onclick = () => { panel.querySelectorAll("[data-mix-ch]").forEach(c => { c.checked = false; }); paint(); };
+  goBtn.onclick = () => {
+    const p = read(), pool = shuffle(mixPool(p.ch, p.nw)), qs = p.n ? pool.slice(0, p.n) : pool;
+    if (!qs.length) return toast(L("Aucune question nouvelle dans ces chapitres.", "No new question in these chapters."), "warn");
+    let hsh = 0; for (const id of p.ch) hsh = (hsh * 31 + id) % 1000000007;
+    startQuiz({ mode: "domain", chapter_id: null, lab: { k: "mix", n: qs.length, nw: p.nw ? 1 : 0, c: cert, s: hsh }, questions: qs, feedback: true });
+  };
+  paint();
+}
 function labelOf(lab) {
   if (!lab) return "";
   switch (lab.k) {
@@ -2607,6 +2682,7 @@ function labelOf(lab) {
     case "mistakes": return t("mode.mistakes");
     case "flagged": return t("mode.flagged");
     case "errorsOf": return t("mode.errorsOf", { label: labelOf(lab.of) });
+    case "mix": return (getLang() === "fr" ? "Mélange" : "Mix") + ` · ${lab.n} Q` + (lab.nw ? (getLang() === "fr" ? " · nouvelles" : " · new") : "");
     case "search": return (getLang() === "fr" ? "Sélection" : "Selection") + (lab.n === 1 && lab.r ? ` · ${lab.r}` : ` · ${lab.n} Q`);
     default: return "";
   }

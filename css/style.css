@@ -824,3 +824,12 @@ body { overflow-wrap: break-word; }
 .domain-xp { border: 1px solid var(--accent, var(--green)); border-radius: 12px; padding: 12px; }
 .domain-xp > .muted { margin: 4px 0 10px; }
 .rev-card-xp { border-left: 3px solid var(--accent, var(--green)); }
+
+/* Quiz mélangé sur plusieurs chapitres (12.5) */
+.mix-panel h3 { margin: 0 0 4px; }
+.mix-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.mix-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line-2, var(--line)); border-radius: 999px; cursor: pointer; font-size: .85em; }
+.mix-chip.on { border-color: var(--green); background: color-mix(in srgb, var(--green) 15%, transparent); }
+.mix-chip input { margin: 0; }
+.mix-row { flex-wrap: wrap; gap: 8px; align-items: center; }
+.mix-row label { display: inline-flex; align-items: center; gap: 6px; }

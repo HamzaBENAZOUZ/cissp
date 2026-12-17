@@ -1,7 +1,7 @@
 {
- "versionCode": 109,
- "versionName": "12.5",
+ "versionCode": 110,
+ "versionName": "12.6",
  "apk": "cissp-training.apk",
- "notes_fr": "Accueil : nouveau « Quiz mélangé » : coche plusieurs chapitres, option « Nouvelles questions seulement » (jamais répondues), nombre de questions, puis questions dans le désordre.",
- "notes": "Home: new \"Mixed quiz\": tick several chapters, \"New questions only\" option (never answered), number of questions, then random order."
+ "notes_fr": "Révision CISSP : onglet en premier, Révision express à la fin, chaque révision se replie d'un clic sur son titre.",
+ "notes": "CISSP Review: first tab, Express review at the end, each review collapses with a tap on its title."
 }

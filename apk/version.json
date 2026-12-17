@@ -1,7 +1,7 @@
 {
- "versionCode": 110,
- "versionName": "12.6",
+ "versionCode": 111,
+ "versionName": "12.7",
  "apk": "cissp-training.apk",
- "notes_fr": "Révision CISSP : onglet en premier, Révision express à la fin, chaque révision se replie d'un clic sur son titre.",
- "notes": "CISSP Review: first tab, Express review at the end, each review collapses with a tap on its title."
+ "notes_fr": "Révision : bouton « 📄 PDF du domaine » sur chaque domaine : un PDF complet (page de garde, sommaire, sections numérotées, pages x / y) enregistré dans Téléchargements/CISSP.",
+ "notes": "Review: new \"📄 Domain PDF\" button on each domain: a complete PDF (cover, contents, numbered sections, page x / y) saved to Downloads/CISSP."
 }

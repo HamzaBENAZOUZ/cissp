@@ -910,7 +910,7 @@ function errorPanel(title, msg, hint) {
 }
 
 // Numéro de version affiché discrètement à côté du logo (même numéro que l'APK : à changer à chaque version).
-const APP_VERSION = "12.6";
+const APP_VERSION = "12.7";
 function renderVersion() {
   if (document.getElementById("app-ver")) return;
   const brand = document.querySelector(".brand"); if (!brand) return;
@@ -2215,7 +2215,8 @@ function renderRevision() {
     if (!rs.length) return "";
     return `<section class="domain${revFolded.has(String(d)) ? " folded" : ""}" data-revdom="${d}"><div class="domain-head"><h2>${revFoldBtn(d, `<span class="mono accent">D${d}</span> ${esc(domainName(d, "cissp"))}`)}</h2>
         <div class="row rev-speak">${speakBtns("data-domspeak", "Lire tout le domaine : Last Mile puis chaque chapitre (cliquer à nouveau pour arrêter)", "Read the whole domain: Last Mile, then each chapter (click again to stop)")
-          .replace(/🔊 Lire</, "🔊 " + esc(t("rev.readDomain", {}, "fr")) + "<").replace(/🔊 Listen</, "🔊 " + esc(t("rev.readDomain", {}, "en")) + "<")}</div></div>
+          .replace(/🔊 Lire</, "🔊 " + esc(t("rev.readDomain", {}, "fr")) + "<").replace(/🔊 Listen</, "🔊 " + esc(t("rev.readDomain", {}, "en")) + "<")}
+          <button class="btn btn-ghost btn-xs" data-dompdf="${d}" title="${esc(t("rev.pdfTitle"))}">${esc(t("rev.pdf"))}</button></div></div>
       <div class="rev-fold-body"><div class="rev-grid">${rs.map(card).join("")}</div></div></section>`;
   }).join("") + xpBlock;
   app.innerHTML = `
@@ -2285,11 +2286,53 @@ function renderRevision() {
     const restore = l !== getLang() ? () => cards.forEach(d => { if (d.isConnected) { const r = itemOf(d); setPane(d, r, r.x ? "audio" : "all"); } }) : null;
     speakUnits(k, speechUnits(parts, l), l, b, restore);
   });
+  // « PDF du domaine » : tout le domaine (fiche Last Mile puis chaque chapitre, volet « Tout ») dans un PDF mis en page.
+  app.querySelectorAll("[data-dompdf]").forEach(b => b.onclick = e => {
+    e.preventDefault();
+    const sect = b.closest("[data-revdom]");
+    domainPdf(+b.dataset.dompdf, [...sect.querySelectorAll(".rev-card")].map(itemOf), b);
+  });
   // « Tout déplier » : blocs et fiches ouverts ; « Tout replier » : fiches fermées et blocs repliés
   const all = open => () => { app.querySelectorAll(".rev-card").forEach(d => { d.open = open; }); app.querySelectorAll("[data-revdom]").forEach(x => setRevFold(x, !open)); };
   document.getElementById("rev-open-all").onclick = all(true);
   document.getElementById("rev-close-all").onclick = all(false);
   mountOffline();
+}
+
+/** Prépare les données du PDF d'un domaine (langue du site) et le fait générer par js/pdf-export.js.
+ *  Site : téléchargement direct. Appli Android : le PDF est remis au téléphone par AndroidTTS.savePdf (dossier Téléchargements). */
+let pdfBusy = false;
+async function domainPdf(dom, items, btn) {
+  if (pdfBusy) return;
+  const lang = getLang(), fr = lang === "fr";
+  const native = IN_APP && window.AndroidTTS && typeof window.AndroidTTS.savePdf === "function";
+  if (IN_APP && !native) { toast(fr ? "Installe la dernière version de l'appli pour enregistrer le PDF." : "Install the latest app version to save the PDF.", "error", 5000); return; }
+  const slug = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const name = domainName(dom, "cissp");
+  const sections = items.filter(r => !r.x).map(r => {
+    const c = r.lms ? null : chById(r.id);
+    const title = r.lms ? (fr ? `Résumé Last Mile : ${name}` : `Last Mile summary: ${name}`)
+      : (c ? (fr && c.title_fr ? c.title_fr : c.title) : `Chapter ${r.id}`);
+    const parts = allPanes(r, lang).map(p => ({
+      title: paneTitle(p, lang), book: BOOK_PANES.includes(p),
+      bullets: !["sum", "audio", "bsum", "bess"].includes(p), lines: revLines(r, p, lang),
+    }));
+    return { tag: r.lms ? "Last Mile" : (fr ? "Chapitre " : "Chapter ") + r.id, lms: !!r.lms, title, parts };
+  });
+  const data = { lang, cert: "CISSP", domain: dom, domainName: name, version: APP_VERSION, sections,
+    file: `CISSP-D${dom}-${slug(name)}-${lang.toUpperCase()}.pdf` };
+  pdfBusy = true; btn.disabled = true;
+  const label = btn.textContent; btn.textContent = t("rev.pdfWait");
+  try {
+    const { exportDomainPdf } = await import("./pdf-export.js");
+    const save = native ? (b64, file) => window.AndroidTTS.savePdf(b64, file) : null;
+    const res = await exportDomainPdf(data, { save });
+    if (native && res && String(res).startsWith("ERR")) throw new Error(String(res).slice(4));
+    toast(t("rev.pdfDone", { f: native && res ? res : data.file }), "ok");
+  } catch (err) {
+    console.error(err);
+    toast(t("rev.pdfFail", { e: err && err.message ? err.message : String(err) }), "error", 6000);
+  } finally { pdfBusy = false; btn.disabled = false; btn.textContent = label; }
 }
 
 /* ---- Onglet « Rechercher » : retrouver des questions par identifiant (BK_0123, CL_20045, plusieurs à la fois),

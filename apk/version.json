@@ -1,7 +1,7 @@
 {
- "versionCode": 109,
- "versionName": "12.5",
+ "versionCode": 111,
+ "versionName": "12.7",
  "apk": "cissp-training.apk",
- "notes_fr": "Accueil : nouveau « Quiz mélangé » : coche plusieurs chapitres, option « Nouvelles questions seulement » (jamais répondues), nombre de questions, puis questions dans le désordre.",
- "notes": "Home: new \"Mixed quiz\": tick several chapters, \"New questions only\" option (never answered), number of questions, then random order."
+ "notes_fr": "Révision : bouton « 📄 PDF du domaine » sur chaque domaine : un PDF complet (page de garde, sommaire, sections numérotées, pages x / y) enregistré dans Téléchargements/CISSP.",
+ "notes": "Review: new \"📄 Domain PDF\" button on each domain: a complete PDF (cover, contents, numbered sections, page x / y) saved to Downloads/CISSP."
 }

@@ -33,7 +33,7 @@ const state = {
   attempts: [], latest: new Map(),
   quiz: null, timer: null, lastResult: null,
   view: "boot", authMode: "login",
-  section: (() => { try { const v = localStorage.getItem("cissp-section"); return v === "book" || v === "lmsum" ? "revision" : SECTIONS.includes(v) ? v : "guide"; } catch { return "guide"; } })(),
+  section: (() => { try { const v = localStorage.getItem("cissp-section"); return v === "book" || v === "lmsum" ? "revision" : SECTIONS.includes(v) ? v : "revision"; } catch { return "revision"; } })(),
 };
 
 // ------------------------------------------------------------------ utils
@@ -910,7 +910,7 @@ function errorPanel(title, msg, hint) {
 }
 
 // Numéro de version affiché discrètement à côté du logo (même numéro que l'APK : à changer à chaque version).
-const APP_VERSION = "12.5";
+const APP_VERSION = "12.7";
 function renderVersion() {
   if (document.getElementById("app-ver")) return;
   const brand = document.querySelector(".brand"); if (!brand) return;
@@ -1925,7 +1925,7 @@ function savedPanel() {
  *  (seulement ceux qui ont du contenu). Le chiffre est le nombre de questions (de fiches pour la révision). */
 function secTabs(sec) {
   const nIn = s => s === "search" ? state.questions.length : s === "improve" ? mistakes().length : s === "revision" ? DOMAIN_IDS.length : s === "lmsum" ? LMSUM.length : s === "book" ? state.notes.size : state.questions.filter(q => secOf(q.chapter_id) === s).length;
-  const SEC_NAMES = { guide: "CISSP", practice: "CISSP Practice", lastmile: "CISSP Last Mile", isc2: t("isc2.tab"), lmsum: t("lms.tab"), revision: t("rev.tabAll"),
+  const SEC_NAMES = { revision: t("rev.tabAll"), guide: "CISSP", practice: "CISSP Practice", lastmile: "CISSP Last Mile", isc2: t("isc2.tab"), lmsum: t("lms.tab"),
     improve: getLang() === "fr" ? "Axes d'amélioration" : "Improvement areas",
     search: getLang() === "fr" ? "🔎 Rechercher" : "🔎 Search",
   };
@@ -2088,7 +2088,7 @@ function renderImprove() {
     revOpen.set("revision:" + id, b.dataset.impPane || "mem");
     setSection("revision");
     const card = app.querySelector(`.rev-card[data-rev="${id}"]`);
-    if (card) { card.open = true; card.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    if (card) { const sect = card.closest("[data-revdom]"); if (sect && sect.classList.contains("folded")) setRevFold(sect, false); card.open = true; card.scrollIntoView({ behavior: "smooth", block: "start" }); }
   });
   mountOffline();
 }
@@ -2164,6 +2164,20 @@ function revPaneHtml(r, pane, lang) {
    à la file (fiche de révision + texte du livre). Remplace les onglets « Résumé Last Mile » et « Révision + Livre CISSP ».
    « Lire tout le domaine » enchaîne toutes les fiches du domaine (volet « Tout » de chacune). */
 const revKey = r => "revision:" + (r.x ? "X" : r.lms ? "L" : "") + r.id;
+/* Blocs repliables (12.6) : chaque révision (domaine D1…D8, Révision express) se replie d'un clic sur son titre ;
+   blocs repliés gardés dans localStorage « cissp-rev-folded » (liste de data-revdom). */
+const REV_FOLD_KEY = "cissp-rev-folded";
+const revFolded = (() => { try { return new Set(JSON.parse(localStorage.getItem(REV_FOLD_KEY) || "[]").map(String)); } catch { return new Set(); } })();
+const saveRevFolded = () => { try { localStorage.setItem(REV_FOLD_KEY, JSON.stringify([...revFolded])); } catch { /* ignore */ } };
+/** Plie / déplie un bloc de la Révision (élément section[data-revdom]). */
+function setRevFold(sect, fold) {
+  const dom = sect.dataset.revdom;
+  sect.classList.toggle("folded", fold);
+  const b = sect.querySelector("[data-revfold]"); if (b) b.setAttribute("aria-expanded", String(!fold));
+  if (fold) revFolded.add(dom); else revFolded.delete(dom);
+  saveRevFolded();
+}
+const revFoldBtn = (dom, label) => `<button type="button" class="rev-fold" data-revfold aria-expanded="${!revFolded.has(String(dom))}" title="${esc(t("rev.fold"))}">${label}</button>`;
 function renderRevision() {
   const sec = "revision", lang = getLang();
   const LMS = LMSUM.map(r => ({ ...r, lms: true }));
@@ -2190,19 +2204,21 @@ function renderRevision() {
       </div>
     </details>`;
   };
-  const xpBlock = `<section class="domain domain-xp" data-revdom="X"><div class="domain-head"><h2><span class="mono accent">⏱</span> ${esc(t("xp.title"))}</h2>
+  const xpBlock = `<section class="domain domain-xp${revFolded.has("X") ? " folded" : ""}" data-revdom="X"><div class="domain-head"><h2>${revFoldBtn("X", `<span class="mono accent">⏱</span> ${esc(t("xp.title"))}`)}</h2>
         <div class="row rev-speak">${speakBtns("data-domspeak", "Écouter toute la révision express, environ 2 h (cliquer à nouveau pour arrêter)", "Listen to the whole express review, about 2 h (click again to stop)")
           .replace(/🔊 Lire</, "🔊 " + esc(t("xp.readAll", {}, "fr")) + "<").replace(/🔊 Listen</, "🔊 " + esc(t("xp.readAll", {}, "en")) + "<")}</div></div>
-      <p class="muted">${esc(t("xp.sub"))}</p>
-      <div class="rev-grid">${XP.map(card).join("")}</div></section>`;
-  const blocks = xpBlock + DOMAIN_IDS.map(d => {
+      <div class="rev-fold-body"><p class="muted">${esc(t("xp.sub"))}</p>
+      <div class="rev-grid">${XP.map(card).join("")}</div></div></section>`;
+  // ordre (12.6) : les 8 domaines, puis la Révision express à la fin
+  const blocks = DOMAIN_IDS.map(d => {
     const rs = [...LMS.filter(r => r.id === d), ...REVISION.filter(r => (chById(r.id) || {}).domain === d)];
     if (!rs.length) return "";
-    return `<section class="domain" data-revdom="${d}"><div class="domain-head"><h2><span class="mono accent">D${d}</span> ${esc(domainName(d, "cissp"))}</h2>
+    return `<section class="domain${revFolded.has(String(d)) ? " folded" : ""}" data-revdom="${d}"><div class="domain-head"><h2>${revFoldBtn(d, `<span class="mono accent">D${d}</span> ${esc(domainName(d, "cissp"))}`)}</h2>
         <div class="row rev-speak">${speakBtns("data-domspeak", "Lire tout le domaine : Last Mile puis chaque chapitre (cliquer à nouveau pour arrêter)", "Read the whole domain: Last Mile, then each chapter (click again to stop)")
-          .replace(/🔊 Lire</, "🔊 " + esc(t("rev.readDomain", {}, "fr")) + "<").replace(/🔊 Listen</, "🔊 " + esc(t("rev.readDomain", {}, "en")) + "<")}</div></div>
-      <div class="rev-grid">${rs.map(card).join("")}</div></section>`;
-  }).join("");
+          .replace(/🔊 Lire</, "🔊 " + esc(t("rev.readDomain", {}, "fr")) + "<").replace(/🔊 Listen</, "🔊 " + esc(t("rev.readDomain", {}, "en")) + "<")}
+          <button class="btn btn-ghost btn-xs" data-dompdf="${d}" title="${esc(t("rev.pdfTitle"))}">${esc(t("rev.pdf"))}</button></div></div>
+      <div class="rev-fold-body"><div class="rev-grid">${rs.map(card).join("")}</div></div></section>`;
+  }).join("") + xpBlock;
   app.innerHTML = `
   <div id="offline-slot"></div>
   <section class="hero">
@@ -2215,6 +2231,7 @@ function renderRevision() {
   </section>
   ${blocks}`;
   app.querySelectorAll("[data-section]").forEach(b => b.onclick = () => { stopSpeak(); setSection(b.dataset.section); });
+  app.querySelectorAll("[data-revfold]").forEach(b => b.onclick = () => { const sect = b.closest("[data-revdom]"); setRevFold(sect, !sect.classList.contains("folded")); });
   const setPane = (d, r, pane, l = getLang()) => {
     revOpen.set(revKey(r), pane);
     d.querySelectorAll("[data-revpane]").forEach(x => x.setAttribute("aria-pressed", x.dataset.revpane === pane));
@@ -2259,6 +2276,7 @@ function renderRevision() {
     if (tv && tv.ok) { stopSpeak(); tvDomain(sec, dom, cards.map(itemOf), l); tvSpeak("sheet"); return; }
     if (speakingId === k) { stopSpeak(); return; }
     stopSpeak();
+    if (sect.classList.contains("folded")) setRevFold(sect, false);   // on voit ce qui est lu
     for (const d of cards) {
       const r = itemOf(d);
       const p = r.x ? "audio" : "all";
@@ -2268,10 +2286,53 @@ function renderRevision() {
     const restore = l !== getLang() ? () => cards.forEach(d => { if (d.isConnected) { const r = itemOf(d); setPane(d, r, r.x ? "audio" : "all"); } }) : null;
     speakUnits(k, speechUnits(parts, l), l, b, restore);
   });
-  const all = open => () => app.querySelectorAll(".rev-card").forEach(d => { d.open = open; });
+  // « PDF du domaine » : tout le domaine (fiche Last Mile puis chaque chapitre, volet « Tout ») dans un PDF mis en page.
+  app.querySelectorAll("[data-dompdf]").forEach(b => b.onclick = e => {
+    e.preventDefault();
+    const sect = b.closest("[data-revdom]");
+    domainPdf(+b.dataset.dompdf, [...sect.querySelectorAll(".rev-card")].map(itemOf), b);
+  });
+  // « Tout déplier » : blocs et fiches ouverts ; « Tout replier » : fiches fermées et blocs repliés
+  const all = open => () => { app.querySelectorAll(".rev-card").forEach(d => { d.open = open; }); app.querySelectorAll("[data-revdom]").forEach(x => setRevFold(x, !open)); };
   document.getElementById("rev-open-all").onclick = all(true);
   document.getElementById("rev-close-all").onclick = all(false);
   mountOffline();
+}
+
+/** Prépare les données du PDF d'un domaine (langue du site) et le fait générer par js/pdf-export.js.
+ *  Site : téléchargement direct. Appli Android : le PDF est remis au téléphone par AndroidTTS.savePdf (dossier Téléchargements). */
+let pdfBusy = false;
+async function domainPdf(dom, items, btn) {
+  if (pdfBusy) return;
+  const lang = getLang(), fr = lang === "fr";
+  const native = IN_APP && window.AndroidTTS && typeof window.AndroidTTS.savePdf === "function";
+  if (IN_APP && !native) { toast(fr ? "Installe la dernière version de l'appli pour enregistrer le PDF." : "Install the latest app version to save the PDF.", "error", 5000); return; }
+  const slug = s => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const name = domainName(dom, "cissp");
+  const sections = items.filter(r => !r.x).map(r => {
+    const c = r.lms ? null : chById(r.id);
+    const title = r.lms ? (fr ? `Résumé Last Mile : ${name}` : `Last Mile summary: ${name}`)
+      : (c ? (fr && c.title_fr ? c.title_fr : c.title) : `Chapter ${r.id}`);
+    const parts = allPanes(r, lang).map(p => ({
+      title: paneTitle(p, lang), book: BOOK_PANES.includes(p),
+      bullets: !["sum", "audio", "bsum", "bess"].includes(p), lines: revLines(r, p, lang),
+    }));
+    return { tag: r.lms ? "Last Mile" : (fr ? "Chapitre " : "Chapter ") + r.id, lms: !!r.lms, title, parts };
+  });
+  const data = { lang, cert: "CISSP", domain: dom, domainName: name, version: APP_VERSION, sections,
+    file: `CISSP-D${dom}-${slug(name)}-${lang.toUpperCase()}.pdf` };
+  pdfBusy = true; btn.disabled = true;
+  const label = btn.textContent; btn.textContent = t("rev.pdfWait");
+  try {
+    const { exportDomainPdf } = await import("./pdf-export.js");
+    const save = native ? (b64, file) => window.AndroidTTS.savePdf(b64, file) : null;
+    const res = await exportDomainPdf(data, { save });
+    if (native && res && String(res).startsWith("ERR")) throw new Error(String(res).slice(4));
+    toast(t("rev.pdfDone", { f: native && res ? res : data.file }), "ok");
+  } catch (err) {
+    console.error(err);
+    toast(t("rev.pdfFail", { e: err && err.message ? err.message : String(err) }), "error", 6000);
+  } finally { pdfBusy = false; btn.disabled = false; btn.textContent = label; }
 }
 
 /* ---- Onglet « Rechercher » : retrouver des questions par identifiant (BK_0123, CL_20045, plusieurs à la fois),

@@ -833,3 +833,11 @@ body { overflow-wrap: break-word; }
 .mix-chip input { margin: 0; }
 .mix-row { flex-wrap: wrap; gap: 8px; align-items: center; }
 .mix-row label { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Révision CISSP 12.6 : chaque bloc (domaine, Révision express) se replie d'un clic sur son titre */
+.rev-fold { all: unset; cursor: pointer; display: inline-flex; gap: .4rem; align-items: baseline; }
+.rev-fold::before { content: "▾"; color: var(--muted); font-size: .9em; }
+.rev-fold[aria-expanded="false"]::before { content: "▸"; }
+.rev-fold:focus-visible { outline: 2px solid var(--accent, var(--green)); outline-offset: 3px; border-radius: 4px; }
+.domain.folded > .rev-fold-body { display: none; }
+.domain.folded > .domain-head { margin-bottom: 0; }

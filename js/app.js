@@ -1619,6 +1619,7 @@ async function boot() {
 }
 
 async function start() {
+  setGuest(false);
   setUserLabel();
   if (firstName(state.session) && !state.greeted) { state.greeted = true; setTimeout(() => toast(t("auth.hello", { name: firstName(state.session) }) + " 👋", "ok"), 300); }
   document.getElementById("btn-logout").hidden = state.store.kind === "local";
@@ -1780,16 +1781,21 @@ function setUserLabel() {
   el.title = s?.user?.email || "";
 }
 
+// Page de connexion (visiteur non connecté) : page épurée, sans décor ni outils (classe body.guest, voir style.css).
+function setGuest(on, titleKey) {
+  document.body.classList.toggle("guest", on);
+  document.title = on ? t(titleKey) : "CISSP Training";
+}
 function renderLogin(mode = "login") {
   state.view = "login"; state.authMode = mode;
   document.getElementById("user-label").textContent = "";
   document.getElementById("btn-logout").hidden = true;
   const signup = mode === "signup";
+  setGuest(true, signup ? "auth.titleSignup" : "auth.title");
   app.innerHTML = `
   <section class="auth panel">
-    <p class="mono kicker">&gt; ${esc(t("auth.required"))}</p>
-    <h1 class="glitch">${esc(t("auth.title"))}</h1>
-    <p class="muted" id="auth-intro">${esc(signup ? t("auth.introSignup") : t("auth.introLogin", { n: fmtCount(knownCount()) }))}</p>
+    <h1>${esc(t(signup ? "auth.titleSignup" : "auth.title"))}</h1>
+    <p class="muted" id="auth-intro">${esc(t("auth.intro", { n: fmtCount(knownCount()) }))}</p>
     <form id="auth-form" class="form">
       <label>${esc(t("auth.email"))}<input type="email" name="email" autocomplete="email" required></label>
       <label>${esc(t("auth.password"))}<input type="password" name="password" minlength="8" autocomplete="${signup ? "new-password" : "current-password"}" required></label>
@@ -1804,7 +1810,7 @@ function renderLogin(mode = "login") {
     if (!n) return;
     try { localStorage.setItem(QCOUNT_KEY, String(n)); } catch { /* */ }
     const p = document.getElementById("auth-intro");
-    if (p && state.view === "login" && state.authMode === "login") p.textContent = t("auth.introLogin", { n: fmtCount(n) });
+    if (p && state.view === "login" && state.authMode === "login") p.textContent = t("auth.intro", { n: fmtCount(n) });
   });
   document.getElementById("auth-toggle").onclick = e => { e.preventDefault(); renderLogin(signup ? "login" : "signup"); };
   const r = document.getElementById("auth-reset");
@@ -1830,7 +1836,7 @@ function renderLogin(mode = "login") {
 }
 
 function renderNewPassword() {
-  state.view = "newpw";
+  state.view = "newpw"; setGuest(true, "auth.newPassword");
   app.innerHTML = `<section class="auth panel"><h1 class="mono">${esc(t("auth.newPassword"))}</h1>
     <form id="np" class="form"><label>${esc(t("auth.password"))}<input type="password" name="p" minlength="8" required autocomplete="new-password"></label>
     <button class="btn btn-primary">${esc(t("auth.save"))}</button></form></section>`;
